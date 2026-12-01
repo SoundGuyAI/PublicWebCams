@@ -16,8 +16,11 @@
 #vwtitle{font-weight:600}
 #vwclose{background:#0b0f14;color:#dfe8f0;border:1px solid #2b3b4c;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:16px;line-height:1}
 #vwerr{display:none;background:#3a2030;border:1px solid #6b3a4a;border-radius:6px;padding:8px 10px;margin:8px 0}
-#vw a{color:#7fd4ff}</style></head><body>
+#vw a{color:#7fd4ff}
+#wd{position:absolute;z-index:1000;bottom:24px;right:10px;max-width:330px;background:#16202bee;border:1px solid #2b3b4c;border-radius:6px;padding:6px 10px;font-size:12px}#wd a{color:#7fd4ff}#wd button{background:#16202b;color:#dfe8f0;border:1px solid #2b3b4c;border-radius:6px;padding:4px 8px;cursor:pointer;margin:2px 4px 2px 0}#wmsg{margin-top:4px;color:#aab}#cc ul{padding-left:16px;margin:4px 0}
+#vwcard img.feed{object-fit:contain}</style></head><body>
 <div id="bar"></div><div id="note"></div><details id="ld"><summary>Leads</summary><div id="leads"></div></details><div id="map"></div>
+<div id="wd"><b>Windy webcams</b> (more cameras near each city)<br><button id="wbtn">Load Windy webcams</button><button id="wkey">Set API key</button><button id="wclear">Forget key</button><div id="wmsg" class="st">Needs a free Windy Webcams API key. The key stays in this browser only.</div><div class="st" style="margin-top:4px">Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">windy.com</a> &mdash; <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">add a webcam</a></div><details id="cc"><summary>Official city cams (open on the city site)</summary><div id="ccl"></div></details></div>
 <div id="vw" role="dialog" aria-modal="true"><div id="vwcard">
 <div id="vwtop"><div><div id="vwtitle"></div><div class="st" id="vwsub"></div></div><button id="vwclose" aria-label="Close">&times;</button></div>
 <div id="vwbody"></div>
@@ -64,6 +67,7 @@ function openViewer(c){
   f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
   f.src=s.url;
   body.append(f);return}
+ if(s.kind==='img'&&s.url){const a=document.createElement('a');a.href=c.page;a.target='_blank';a.rel='noopener noreferrer';const im=document.createElement('img');im.className='feed';im.alt=c.name;im.src=s.url;a.append(im);body.append(a);return}
  if(s.kind==='hls'){
   const v=document.createElement('video');v.controls=true;v.muted=true;v.autoplay=true;v.playsInline=true;
   body.append(v);
@@ -92,4 +96,37 @@ if(CITIES[q.get('city')])go(q.get('city'));});
 if(q.get('leads'))document.getElementById('ld').open=true;
 fetch('leads.json').then(r=>r.json()).then(ls=>{const d=document.getElementById('leads');
  d.innerHTML='<b>Research leads (not on the map, no live claim)</b><ul>'+ls.map(l=>`<li><b>${esc(l.city)}:</b> ${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`:esc(l.name)}. ${esc(l.note)}</li>`).join('')+'</ul>';});
+
+// ---- Windy Webcams (API v3). Key is entered by the user, kept in localStorage, never in the repo.
+const WKEY='windyWebcamsKey';
+const wmsg=document.getElementById('wmsg');
+const wLayer=L.layerGroup().addTo(map);
+function wSay(t){wmsg.textContent=t}
+function wKey(ask){let k=localStorage.getItem(WKEY)||'';
+ if(!k&&ask){k=(prompt('Paste your free Windy Webcams API key (stored only in this browser):')||'').trim();if(k)localStorage.setItem(WKEY,k)}
+ return k}
+document.getElementById('wkey').onclick=()=>{const k=(prompt('Paste your free Windy Webcams API key (stored only in this browser):')||'').trim();if(k){localStorage.setItem(WKEY,k);wSay('Key saved in this browser.')}};
+document.getElementById('wclear').onclick=()=>{localStorage.removeItem(WKEY);wLayer.clearLayers();wSay('Key removed from this browser.')};
+const WBASE='https://api.windy.com';
+async function loadWindy(){
+ const k=wKey(true);if(!k){wSay('No key set. Get a free one at api.windy.com/keys.');return}
+ const c=map.getCenter();wSay('Loading Windy webcams near the map centre...');
+ let r;try{r=await fetch(WBASE+'/webcams/api/v3/webcams?lang=en&limit=50&nearby='+c.lat.toFixed(4)+','+c.lng.toFixed(4)+',25&include=location,images,player,urls',{headers:{'x-windy-api-key':k}})}
+ catch(e){wSay('Could not reach the Windy API ('+e.message+').');return}
+ if(r.status===401||r.status===403){wSay('Windy rejected the key ('+r.status+'). It can take a few minutes to activate; check it with Set API key.');return}
+ if(!r.ok){wSay('Windy API error '+r.status+'.');return}
+ const d=await r.json();const list=d.webcams||[];wLayer.clearLayers();
+ list.forEach(w=>{const lo=w.location||{};if(lo.latitude==null)return;
+  const m=L.circleMarker([lo.latitude,lo.longitude],{radius:7,color:'#e8820c',fillOpacity:.7}).addTo(wLayer);
+  m.bindTooltip((w.title||'Webcam')+' (Windy)');m.on('click',()=>openWindy(w))});
+ wSay(list.length?list.length+' Windy webcams within 25 km of the map centre. Image links expire after about 10 minutes on the free tier; reload to refresh.':'No Windy webcams within 25 km of the map centre.');}
+document.getElementById('wbtn').onclick=loadWindy;
+function openWindy(w){
+ const pl=w.player||{},emb=[pl.live,pl.day].map(x=>x&&(x.embed||x.url)).find(Boolean);
+ const lo=w.location||{},det=(w.urls&&w.urls.detail)||'https://www.windy.com/webcams/'+w.webcamId;
+ const c={name:w.title||'Webcam',city:[lo.city,lo.country].filter(Boolean).join(', '),type:'Windy webcam',page:det,operator:'Webcams provided by windy.com',status:'Linked to the Windy webcam page as the Windy terms require.',
+  stream:emb?{kind:'frame',url:emb}:{kind:'img',url:w.images&&w.images.current&&(w.images.current.preview||w.images.current.thumbnail)}};
+ openViewer(c)}
+fetch('city-cams.json').then(r=>r.json()).then(ls=>{document.getElementById('ccl').innerHTML='<ul>'+ls.map(l=>`<li><b>${esc(l.city)}:</b> <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>. ${esc(l.note)}</li>`).join('')+'</ul>'});
+if(q.get('windy')==='1')loadWindy();
 </script></body></html>

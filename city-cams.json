@@ -1,0 +1,6 @@
+[
+ {"city":"Tel Aviv","name":"Tel Aviv-Yafo live beach cameras (official, English)","url":"https://www.tel-aviv.gov.il/en/Live/Pages/live.aspx","note":"Run by the city. Link-out only: no reuse licence is stated, so it is not embedded."},
+ {"city":"Tel Aviv","name":"Tel Aviv-Yafo live from the beach (official, Hebrew)","url":"https://www.tel-aviv.gov.il/Visitors/Pages/LiveFromBeach.aspx","note":"Same service, Hebrew page. Link-out only."},
+ {"city":"Brussels","name":"Grand-Place webcam (City of Brussels)","url":"https://www.brussels.be/webcam-grand-place","note":"Official city page. Also a marker on the map."},
+ {"city":"Brussels","name":"De Brouckere webcam (City of Brussels)","url":"https://www.brussel.be/brussel-live","note":"Official city live page. Also a marker on the map."}
+]
